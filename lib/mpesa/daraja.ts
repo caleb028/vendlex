@@ -9,7 +9,9 @@ export interface DarajaConfig {
   consumerKey: string;
   consumerSecret: string;
   passkey: string;
-  shortcode: string; // Business Shortcode (Paybill or Buy Goods)
+  shortcode: string; // Business Shortcode (Paybill or Buy Goods Till / Store Number)
+  partyB?: string; // Till Number if different from store number
+  transactionType?: "CustomerPayBillOnline" | "CustomerBuyGoodsOnline";
   callbackUrl: string;
   accountReference?: string;
   transactionDesc?: string;
@@ -40,17 +42,31 @@ export interface STKQueryResponse {
   ResultDesc: string;
 }
 
-// Default Daraja Sandbox Credentials (App: VendLex)
-export const DEFAULT_DARAJA_CONFIG: DarajaConfig = {
-  environment: (process.env.MPESA_ENVIRONMENT as "sandbox" | "production") || "sandbox",
-  consumerKey: process.env.MPESA_CONSUMER_KEY || "LVmimqGt81iJb6O0AbhCUxxYjWgnyOt0oVcyULfEBokfY0Vt",
-  consumerSecret: process.env.MPESA_CONSUMER_SECRET || "EoaAwAephsJMPNeEQ2ZrpoqowrXaYYR7COcjr1Y2ZTt6l2pXQTiGOzCVByXXBLow",
-  passkey: process.env.MPESA_PASSKEY || "bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919",
-  shortcode: process.env.MPESA_SHORTCODE || "174379", // Safaricom Daraja sandbox test paybill
-  callbackUrl: process.env.MPESA_CALLBACK_URL || "https://vendlex.vercel.app/api/mpesa/callback",
-  accountReference: "VENDLEX",
-  transactionDesc: "VendLex Marketplace Payment",
-};
+// Authoritative Daraja Configuration (VendLex Enterprises Till: 1204207)
+export function getDarajaConfig(): DarajaConfig {
+  const shortcode = process.env.MPESA_SHORTCODE || "1204207";
+  const partyB = process.env.MPESA_PARTY_B || process.env.MPESA_SHORTCODE || "1204207";
+  const rawTxType = process.env.MPESA_TRANSACTION_TYPE;
+  const transactionType: "CustomerPayBillOnline" | "CustomerBuyGoodsOnline" =
+    rawTxType === "CustomerPayBillOnline" || rawTxType === "CustomerBuyGoodsOnline"
+      ? rawTxType
+      : (shortcode.length >= 7 ? "CustomerBuyGoodsOnline" : "CustomerPayBillOnline");
+
+  return {
+    environment: (process.env.MPESA_ENVIRONMENT as "sandbox" | "production") || "production",
+    consumerKey: process.env.MPESA_CONSUMER_KEY || "AkRPE5UmfQAZUb1A0HmleBAhRP1aYBErGfLbRIdYdU7YYGUy",
+    consumerSecret: process.env.MPESA_CONSUMER_SECRET || "yni13wMf4l3nJIFv972U5ljOUKAPOEdenB4sV6c16cqZxXyf2j6y61qgjq2nVyHB",
+    passkey: process.env.MPESA_PASSKEY || "bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919",
+    shortcode,
+    partyB,
+    transactionType,
+    callbackUrl: process.env.MPESA_CALLBACK_URL || "https://vendlex.vercel.app/api/mpesa/callback",
+    accountReference: "VENDLEX",
+    transactionDesc: "VendLex Marketplace Payment",
+  };
+}
+
+export const DEFAULT_DARAJA_CONFIG: DarajaConfig = getDarajaConfig();
 
 /**
  * Format Kenyan phone number to 2547XXXXXXXX or 2541XXXXXXXX
@@ -98,7 +114,7 @@ export function generateDarajaPassword(shortcode: string, passkey: string, times
 /**
  * Fetch OAuth Access Token from Safaricom Daraja
  */
-export async function getDarajaAccessToken(config: DarajaConfig = DEFAULT_DARAJA_CONFIG): Promise<string> {
+export async function getDarajaAccessToken(config: DarajaConfig = getDarajaConfig()): Promise<string> {
   const baseUrl = config.environment === "production"
     ? "https://api.safaricom.co.ke"
     : "https://sandbox.safaricom.co.ke";
@@ -131,7 +147,7 @@ export async function getDarajaAccessToken(config: DarajaConfig = DEFAULT_DARAJA
  */
 export async function initiateSTKPush(
   params: STKPushParams,
-  config: DarajaConfig = DEFAULT_DARAJA_CONFIG
+  config: DarajaConfig = getDarajaConfig()
 ): Promise<STKPushResponse> {
   const token = await getDarajaAccessToken(config);
   const timestamp = getDarajaTimestamp();
@@ -146,18 +162,18 @@ export async function initiateSTKPush(
     BusinessShortCode: config.shortcode,
     Password: password,
     Timestamp: timestamp,
-    TransactionType: "CustomerPayBillOnline",
+    TransactionType: config.transactionType || "CustomerPayBillOnline",
     Amount: Math.round(params.amount),
     PartyA: formattedPhone,
-    PartyB: config.shortcode,
+    PartyB: config.partyB || config.shortcode,
     PhoneNumber: formattedPhone,
     CallBackURL: (() => {
       const secret = process.env.MPESA_CALLBACK_SECRET;
       if (!secret || config.callbackUrl.includes("secret=")) return config.callbackUrl;
       return `${config.callbackUrl}${config.callbackUrl.includes("?") ? "&" : "?"}secret=${encodeURIComponent(secret)}`;
     })(),
-    AccountReference: params.accountReference || config.accountReference || "VENDLEX",
-    TransactionDesc: params.transactionDesc || config.transactionDesc || "Listing Fee",
+    AccountReference: (params.accountReference || config.accountReference || "VENDLEX").replace(/[^a-zA-Z0-9]/g, "").slice(0, 12) || "VENDLEX",
+    TransactionDesc: (params.transactionDesc || config.transactionDesc || "Listing Fee").replace(/[^a-zA-Z0-9 ]/g, "").slice(0, 30) || "Payment",
   };
 
   const res = await fetch(`${baseUrl}/mpesa/stkpush/v1/processrequest`, {
@@ -185,7 +201,7 @@ export async function initiateSTKPush(
  */
 export async function querySTKPushStatus(
   checkoutRequestId: string,
-  config: DarajaConfig = DEFAULT_DARAJA_CONFIG
+  config: DarajaConfig = getDarajaConfig()
 ): Promise<STKQueryResponse> {
   const token = await getDarajaAccessToken(config);
   const timestamp = getDarajaTimestamp();

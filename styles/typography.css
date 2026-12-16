@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Oswald:wght@400;500;600;700&display=swap');
+
 /* ============================================================================
    VendLex Kenya — High-Visibility Typography System
    Specialized for ultra-clear readability, sharp contrast & fluid responsive scaling.
@@ -5,6 +7,9 @@
 ============================================================================ */
 
 :root {
+  --font-gallery-heading: 'Oswald', 'Bebas Neue', 'Anton', sans-serif;
+  --font-inter: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-jakarta: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   /* 1. Fluid Font Scales (using clamp for seamless desktop & mobile responsiveness) */
   --font-size-hero: clamp(2rem, 4.5vw + 1rem, 3.75rem);       /* 32px - 60px */
   --font-size-h1: clamp(1.625rem, 3vw + 0.5rem, 2.5rem);      /* 26px - 40px */
@@ -60,6 +65,18 @@ html {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   -webkit-text-size-adjust: 100%;
+}
+
+/* Editorial 3D Gallery Typography Standard */
+.font-gallery-heading {
+  font-family: var(--font-gallery-heading), "Oswald", "Bebas Neue", "Anton", sans-serif;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.font-gallery-body {
+  font-family: var(--font-inter), "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 html, body, button, input, select, textarea, div, span, p, h1, h2, h3, h4, h5, h6, a {

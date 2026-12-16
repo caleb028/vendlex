@@ -36,8 +36,25 @@ import { useAuth } from "@/lib/store/auth-store";
 import { CartDrawer } from "./cart-drawer";
 import { NotificationDropdown } from "./notification-dropdown";
 import { KENYAN_COUNTIES } from "@/lib/data/kenya-data";
+import { GalleryNav } from "@/components/gallery/gallery-nav";
 
 export function Navbar() {
+  const pathname = usePathname();
+
+  // On Homepage (3D Curved Gallery) and Product Pages, display the Minimalist Editorial Gallery Navigation
+  if (pathname === "/" || pathname?.startsWith("/products/")) {
+    return (
+      <>
+        <GalleryNav />
+        <CartDrawer />
+      </>
+    );
+  }
+
+  return <FullNavbar />;
+}
+
+function FullNavbar() {
   const router = useRouter();
   const pathname = usePathname();
   const [isScrolled, setIsScrolled] = useState(false);

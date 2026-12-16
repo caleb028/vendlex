@@ -781,4 +781,54 @@
   }
 }
 
+/* ============================================================================
+   EDITORIAL 3D CURVED GALLERY SYSTEM (VendLex Art Print & Design Storefront)
+   ============================================================================ */
+.perspective-gallery {
+  perspective: 1400px;
+  perspective-origin: 50% 46%;
+  transform-style: preserve-3d;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.gallery-wall-gradient {
+  background: radial-gradient(ellipse 120% 80% at 50% 35%, #FFFFFF 0%, #F2F2F4 45%, #E6E6EA 85%, #DCDCE2 100%);
+}
+
+.gallery-floor-gradient {
+  background: linear-gradient(to top, #B8B8C0 0%, #C9C9CE 35%, rgba(201, 201, 206, 0.45) 75%, transparent 100%);
+}
+
+.gallery-artwork-shadow {
+  box-shadow:
+    0 12px 30px -5px rgba(17, 17, 17, 0.16),
+    0 28px 50px -10px rgba(17, 17, 17, 0.22),
+    0 0 1px 1px rgba(17, 17, 17, 0.06);
+}
+
+.gallery-artwork-hover-shadow {
+  box-shadow:
+    0 22px 45px -5px rgba(17, 17, 17, 0.28),
+    0 40px 75px -10px rgba(17, 17, 17, 0.32),
+    0 0 1px 1px rgba(17, 17, 17, 0.12);
+}
+
+/* Hide scrollbars during 3D drag & navigation */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+
 

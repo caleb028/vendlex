@@ -8,8 +8,8 @@ import { Phone, Mail, MapPin, Sparkles, ShieldCheck, Smartphone, Lock, CheckCirc
 export function Footer() {
   const pathname = usePathname();
 
-  // Completely isolate Admin Dashboard from public website footer
-  if (pathname?.startsWith("/admin")) {
+  // Completely isolate Admin Dashboard and Homepage 3D Gallery from public website footer
+  if (pathname?.startsWith("/admin") || pathname === "/") {
     return null;
   }
 

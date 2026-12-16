@@ -1,45 +1,45 @@
 "use client";
 
-import React from "react";
-import { HeroSlideshow } from "@/components/hero/hero-slideshow";
-import { CategoryGrid } from "@/components/home/category-grid";
-import { DealsSection } from "@/components/home/deals-section";
-import { ServicesSection } from "@/components/home/services-section";
-import { SponsoredBusinessesSection } from "@/components/home/sponsored-businesses-section";
-import { CountyDiscoverySection } from "@/components/home/county-discovery-section";
-import { WhyVendlex } from "@/components/home/why-vendlex";
-import { TestimonialsSection } from "@/components/home/testimonials-section";
-import { FinalCTA } from "@/components/home/final-cta";
+import React, { useState, useEffect } from "react";
+import { CurvedGallery } from "@/components/gallery/curved-gallery";
+import { MOCK_PRODUCTS, Product } from "@/lib/data/kenya-data";
 
 export default function HomePage() {
+  const [products, setProducts] = useState<Product[]>(MOCK_PRODUCTS);
+  const [viewMode, setViewMode] = useState<"3d" | "grid">("3d");
+
+  // Fetch live products if available, with graceful fallback to curated catalogue
+  useEffect(() => {
+    let isMounted = true;
+    fetch("/api/products?limit=24")
+      .then((res) => res.json())
+      .then((data) => {
+        if (isMounted && data.success && Array.isArray(data.products) && data.products.length > 0) {
+          setProducts(data.products);
+        }
+      })
+      .catch(() => {
+        // Fallback to MOCK_PRODUCTS is already set
+      });
+
+    // Check prefers-reduced-motion
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setViewMode("grid");
+    }
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   return (
-    <div className="flex flex-col w-full min-h-screen">
-      {/* 1. Clean High-Impact Hero */}
-      <HeroSlideshow />
-
-      {/* 2. Department & Popular Categories Grid */}
-      <CategoryGrid />
-
-      {/* 4. Today's Deals & Hot Discounts */}
-      <DealsSection />
-
-      {/* 5. Certified Local Services & Trades */}
-      <ServicesSection />
-
-      {/* 6. Sponsored Local Businesses */}
-      <SponsoredBusinessesSection />
-
-      {/* 7. Explore Kenya Across All 47 Counties */}
-      <CountyDiscoverySection />
-
-      {/* 8. Why VendLex - Trust, Protection & Tools */}
-      <WhyVendlex />
-
-      {/* 9. Verified Customer & Merchant Stories */}
-      <TestimonialsSection />
-
-      {/* 10. Final Call-to-Action */}
-      <FinalCTA />
+    <div className="relative w-full min-h-screen overflow-hidden bg-[#F2F2F4]">
+      {/* Immersive Curved 3D Gallery Room */}
+      <CurvedGallery
+        products={products}
+        viewMode={viewMode}
+        onToggleViewMode={setViewMode}
+      />
     </div>
   );
 }

@@ -2,32 +2,46 @@
 
 import React, { useState, useEffect, use } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { notFound, useRouter } from "next/navigation";
-import { MOCK_PRODUCTS, MOCK_BUSINESSES, KENYAN_COUNTIES, Product } from "@/lib/data/kenya-data";
+import { motion, AnimatePresence } from "framer-motion";
+import { MOCK_PRODUCTS, MOCK_BUSINESSES, Product } from "@/lib/data/kenya-data";
 import { formatKSh } from "@/lib/utils";
 import { useCart } from "@/lib/store/cart-store";
 import { useWishlist } from "@/lib/store/wishlist-store";
-import { VerifiedBadge } from "@/components/ui/badge";
-import { ProductCard } from "@/components/marketplace/product-card";
-import { Modal } from "@/components/ui/modal";
+import { RoomViewModal } from "@/components/gallery/room-view-modal";
 import {
-  Star,
-  ShoppingBag,
-  Heart,
-  Truck,
-  ShieldCheck,
-  MapPin,
-  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Plus,
   Minus,
-  MessageCircle,
-  Phone,
-  Store,
-  Share2,
-  Flag,
+  Maximize2,
+  Check,
+  ShieldCheck,
+  Truck,
   RotateCcw,
-  Zap,
+  Heart,
+  Share2,
 } from "lucide-react";
+
+const PAPER_OPTIONS = [
+  { id: "hahnemuhle", label: "Hahnemühle Photo Rag (308gsm)", note: "Ultra-matte smooth archival cotton" },
+  { id: "somerset", label: "Somerset Velvet (310gsm)", note: "Tactile textured etching surface" },
+  { id: "washi", label: "Japanese Mulberry Washi (110gsm)", note: "Translucent handcrafted deckled edge" },
+];
+
+const SIZE_OPTIONS = [
+  { id: "a3", label: "A3", detail: "297 × 420 mm" },
+  { id: "a2", label: "A2", detail: "420 × 594 mm" },
+  { id: "a1", label: "A1", detail: "594 × 841 mm" },
+];
+
+const FRAME_OPTIONS = [
+  { id: "unframed", label: "Unframed" },
+  { id: "black-oak", label: "Solid Black Oak" },
+  { id: "natural-ash", label: "Natural Ash" },
+  { id: "white-matte", label: "White Matte" },
+];
 
 export default function ProductDetailPage({
   params,
@@ -42,6 +56,24 @@ export default function ProductDetailPage({
   );
   const [liveProduct, setLiveProduct] = useState<Product | null>(initialProduct || null);
   const [loadingProduct, setLoadingProduct] = useState(!initialProduct);
+
+  // Gallery Options State
+  const [selectedPaper, setSelectedPaper] = useState(PAPER_OPTIONS[0].label);
+  const [selectedSize, setSelectedSize] = useState(SIZE_OPTIONS[1].label);
+  const [selectedFrame, setSelectedFrame] = useState(FRAME_OPTIONS[1].label);
+  const [quantity, setQuantity] = useState(1);
+  const [selectedImg, setSelectedImg] = useState(0);
+
+  // Accordion Toggles
+  const [openAccordion, setOpenAccordion] = useState<string | null>("delivery");
+
+  // Room View Modal
+  const [isRoomViewOpen, setIsRoomViewOpen] = useState(false);
+
+  // Cart & Feedback
+  const [addedToast, setAddedToast] = useState(false);
+  const { addToCart, setIsCartOpen } = useCart();
+  const { isInWishlist, toggleWishlist } = useWishlist();
 
   useEffect(() => {
     let active = true;
@@ -63,437 +95,496 @@ export default function ProductDetailPage({
 
   const product = liveProduct;
 
-  const [selectedImg, setSelectedImg] = useState(0);
-  const [quantity, setQuantity] = useState(1);
-  const [addedToast, setAddedToast] = useState(false);
-  const [reportModalOpen, setReportModalOpen] = useState(false);
-  const [reportSuccess, setReportSuccess] = useState(false);
-  const [deliveryCounty, setDeliveryCounty] = useState(product?.county || "Nairobi");
-
-  const { addToCart, setIsCartOpen } = useCart();
-  const { isInWishlist, toggleWishlist } = useWishlist();
-
   if (loadingProduct && !product) {
     return (
-      <div className="max-w-7xl mx-auto px-4 py-20 text-center space-y-3">
-        <div className="w-8 h-8 rounded-full border-2 border-brand-emerald border-t-transparent animate-spin mx-auto" />
-        <p className="text-xs text-muted-foreground">Loading product details...</p>
+      <div className="min-h-screen bg-[#F2F2F4] flex flex-col items-center justify-center space-y-4 pt-20">
+        <div className="w-8 h-8 border-2 border-[#111111] border-t-transparent rounded-full animate-spin" />
+        <p className="font-gallery-body text-xs tracking-widest uppercase text-[#777780]">
+          RETRIEVING ARCHIVAL WORK...
+        </p>
       </div>
     );
   }
 
   if (!product) {
     return (
-      <div className="max-w-7xl mx-auto px-4 py-20 text-center space-y-4">
-        <h1 className="text-2xl font-bold text-foreground">Product Not Found</h1>
-        <p className="text-sm text-muted-foreground">The product you are looking for does not exist or has been removed.</p>
-        <Link href="/marketplace" className="inline-block bg-brand-emerald text-white px-5 py-2.5 rounded-xl font-bold text-xs">
-          Back to Marketplace
+      <div className="min-h-screen bg-[#F2F2F4] flex flex-col items-center justify-center px-4 text-center space-y-4 pt-20">
+        <h1 className="font-gallery-heading text-3xl uppercase tracking-tight text-[#111111]">
+          WORK NOT FOUND
+        </h1>
+        <p className="font-gallery-body text-xs text-[#55555F] max-w-sm">
+          The requested archival piece is either archived or unavailable in the catalogue.
+        </p>
+        <Link
+          href="/"
+          className="inline-block bg-[#111111] text-white px-6 py-3 font-gallery-heading text-xs tracking-widest uppercase"
+        >
+          RETURN TO 3D GALLERY
         </Link>
       </div>
     );
   }
 
-  const seller = MOCK_BUSINESSES.find((b) => b.id === product.businessId) || {
-    name: product.businessName,
-    slug: product.businessSlug,
-    phone: "+254 712 345 678",
-    whatsapp: "+254 712 345 678",
-    rating: 4.9,
-    reviewCount: 120,
-    physicalLocation: "Nairobi CBD",
-  };
-
-  const inWishlist = isInWishlist(product.id);
-  const related = MOCK_PRODUCTS.filter((p) => p.id !== product.id && p.category === product.category).slice(0, 4);
+  const related = MOCK_PRODUCTS.filter(
+    (p) => p.id !== product.id && p.category === product.category
+  ).slice(0, 6);
 
   const handleAddToCart = () => {
     addToCart(product, quantity);
     setAddedToast(true);
-    setTimeout(() => setAddedToast(false), 2000);
+    setIsCartOpen(true);
+    setTimeout(() => setAddedToast(false), 2500);
   };
 
-  const handleBuyNow = () => {
-    addToCart(product, quantity);
-    router.push("/checkout");
+  const toggleAccordion = (id: string) => {
+    setOpenAccordion((prev) => (prev === id ? null : id));
+  };
+
+  // Stagger animation configuration (60-80ms stagger)
+  const containerVariants = {
+    hidden: { opacity: 0 },
+    show: {
+      opacity: 1,
+      transition: {
+        staggerChildren: 0.07,
+      },
+    },
+  };
+
+  const itemVariants = {
+    hidden: { opacity: 0, y: 16 },
+    show: {
+      opacity: 1,
+      y: 0,
+      transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] as const },
+    },
   };
 
   return (
-    <div className="bg-brand-off-white dark:bg-brand-dark-bg min-h-screen py-8">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Breadcrumb Navigation */}
-        <div className="flex items-center gap-2 text-xs text-muted-foreground mb-6">
-          <Link href="/" className="hover:text-foreground">Home</Link>
+    <div className="min-h-screen bg-[#F2F2F4] text-[#111111] pt-20 sm:pt-28 pb-24">
+      {/* Editorial Breadcrumbs */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 mb-8 sm:mb-10">
+        <div className="flex items-center gap-2 text-[10px] sm:text-[11px] font-gallery-body uppercase tracking-[0.2em] text-[#777780]">
+          <Link href="/" className="hover:text-[#111111] transition-colors">
+            GALLERY ROOM
+          </Link>
           <span>/</span>
-          <Link href="/marketplace" className="hover:text-foreground">Marketplace</Link>
+          <Link href="/marketplace" className="hover:text-[#111111] transition-colors">
+            {product.category}
+          </Link>
           <span>/</span>
-          <span className="text-brand-emerald font-semibold truncate max-w-xs">{product.title}</span>
+          <span className="text-[#111111] font-semibold truncate max-w-xs">
+            {product.title}
+          </span>
         </div>
+      </div>
 
-        {/* Main Product Display Card */}
-        <div className="bg-white dark:bg-brand-dark-card border border-border dark:border-brand-dark-border rounded-3xl p-6 sm:p-8 shadow-sm grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
-          {/* Gallery Column (5 cols) */}
-          <div className="lg:col-span-5 space-y-4">
-            <div className="relative aspect-square w-full rounded-2xl overflow-hidden bg-muted border border-border">
-              <img
-                src={product.images[selectedImg] || product.images[0]}
-                alt={product.title}
-                className="w-full h-full object-cover"
-              />
-              {product.discountPercentage && (
-                <span className="absolute top-4 left-4 bg-brand-red text-white text-xs font-black px-3 py-1 rounded-xl shadow-md">
-                  -{product.discountPercentage}% OFF
-                </span>
-              )}
+      {/* Main Two-Column Editorial Display */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start">
+        {/* ============================================================ */}
+        {/* LEFT COLUMN: Large Product Image on Soft Grey + "View in room" */}
+        {/* ============================================================ */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.98 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] as const }}
+          className="lg:col-span-7 flex flex-col items-center"
+        >
+          {/* Framed Image Display Area on Soft Grey Background (#E6E6EA) */}
+          <div className="w-full bg-[#E6E6EA] border border-[#DCDCE2] p-6 sm:p-12 flex flex-col items-center justify-center relative shadow-sm">
+            {/* Museum Mat & Artwork Frame */}
+            <div
+              className={`relative bg-[#FAF9F6] border-[6px] transition-all duration-300 shadow-2xl ${
+                selectedFrame === "Solid Black Oak"
+                  ? "border-[#141416]"
+                  : selectedFrame === "Natural Ash"
+                  ? "border-[#C8B29B]"
+                  : selectedFrame === "White Matte"
+                  ? "border-[#FFFFFF]"
+                  : "border-transparent shadow-none"
+              }`}
+              style={{
+                width: "clamp(260px, 85%, 520px)",
+              }}
+            >
+              {/* Inner Mat Inset */}
+              <div className="p-3 sm:p-5 bg-white border border-[#DFDFE4]">
+                <div className="relative w-full aspect-[4/5] overflow-hidden bg-[#ECECF0]">
+                  <Image
+                    src={product.images[selectedImg] || product.images[0] || "/placeholder.png"}
+                    alt={product.title}
+                    fill
+                    sizes="(max-width: 1024px) 90vw, 550px"
+                    className="object-cover transition-transform duration-700 hover:scale-105"
+                    priority
+                  />
+
+                  {/* Museum Sheen */}
+                  <div
+                    className="absolute inset-0 pointer-events-none opacity-25"
+                    style={{
+                      background:
+                        "linear-gradient(135deg, rgba(255,255,255,0.4) 0%, transparent 60%)",
+                    }}
+                  />
+                </div>
+              </div>
             </div>
 
-            {/* Thumbnail selector */}
+            {/* Thumbnail Selectors if multiple images exist */}
             {product.images.length > 1 && (
-              <div className="flex gap-3 overflow-x-auto pb-1">
+              <div className="flex gap-2.5 mt-8 overflow-x-auto max-w-full pb-1">
                 {product.images.map((img, idx) => (
                   <button
                     key={idx}
                     onClick={() => setSelectedImg(idx)}
-                    className={`w-16 h-16 rounded-xl overflow-hidden border-2 shrink-0 transition-all ${
+                    className={`relative w-14 h-16 bg-[#FAF9F6] border transition-all p-1 ${
                       selectedImg === idx
-                        ? "border-brand-emerald shadow-sm scale-105"
-                        : "border-border opacity-70 hover:opacity-100"
+                        ? "border-[#111111] ring-1 ring-[#111111]"
+                        : "border-[#D6D6DD] opacity-60 hover:opacity-100"
                     }`}
                   >
-                    <img src={img} alt="thumbnail" className="w-full h-full object-cover" />
+                    <Image
+                      src={img}
+                      alt={`${product.title} view ${idx + 1}`}
+                      fill
+                      className="object-cover"
+                    />
                   </button>
                 ))}
               </div>
             )}
-
-            {/* Trust Badges */}
-            <div className="grid grid-cols-3 gap-2 pt-2 text-center text-[11px] text-muted-foreground">
-              <div className="p-2.5 rounded-xl bg-muted/40 dark:bg-brand-dark-bg/60 border border-border">
-                <ShieldCheck className="w-4 h-4 text-brand-emerald mx-auto mb-1" />
-                <span className="font-semibold block text-foreground">Escrow Safe</span>
-                <span>Protected M-Pesa</span>
-              </div>
-              <div className="p-2.5 rounded-xl bg-muted/40 dark:bg-brand-dark-bg/60 border border-border">
-                <Truck className="w-4 h-4 text-brand-emerald mx-auto mb-1" />
-                <span className="font-semibold block text-foreground">Fast Dispatch</span>
-                <span>Same-Day Nairobi</span>
-              </div>
-              <div className="p-2.5 rounded-xl bg-muted/40 dark:bg-brand-dark-bg/60 border border-border">
-                <RotateCcw className="w-4 h-4 text-brand-emerald mx-auto mb-1" />
-                <span className="font-semibold block text-foreground">Easy Returns</span>
-                <span>48h Return Policy</span>
-              </div>
-            </div>
           </div>
 
-          {/* Details & Actions Column (7 cols) */}
-          <div className="lg:col-span-7 space-y-6 flex flex-col justify-between">
-            <div className="space-y-4">
-              {/* Category & Location */}
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className="font-bold text-brand-emerald uppercase tracking-wider">
-                  {product.category}
-                </span>
-                <div className="flex items-center gap-1.5 font-medium">
-                  <MapPin className="w-3.5 h-3.5 text-brand-red" />
-                  <span>{product.town}, {product.county}</span>
+          {/* "View in room" Button below image */}
+          <div className="w-full mt-4 flex items-center justify-between">
+            <button
+              onClick={() => setIsRoomViewOpen(true)}
+              className="group inline-flex items-center gap-2 text-[11px] font-gallery-heading uppercase tracking-widest font-bold text-[#111111] border border-[#111111] px-5 py-2.5 hover:bg-[#111111] hover:text-white transition-all shadow-sm"
+            >
+              <Maximize2 className="w-3.5 h-3.5 transition-transform group-hover:scale-110" />
+              <span>VIEW IN ROOM</span>
+            </button>
+
+            {/* Wishlist toggle */}
+            <button
+              onClick={() => toggleWishlist(product)}
+              className="inline-flex items-center gap-1.5 text-[11px] font-gallery-body uppercase tracking-wider text-[#55555F] hover:text-[#111111] transition-colors"
+            >
+              <Heart
+                className={`w-4 h-4 ${
+                  isInWishlist(product.id) ? "fill-[#111111] text-[#111111]" : ""
+                }`}
+              />
+              <span>{isInWishlist(product.id) ? "SAVED" : "SAVE TO ARCHIVE"}</span>
+            </button>
+          </div>
+        </motion.div>
+
+        {/* ============================================================ */}
+        {/* RIGHT COLUMN: Editorial Details in Strict Specified Order     */}
+        {/* ============================================================ */}
+        <motion.div
+          variants={containerVariants}
+          initial="hidden"
+          animate="show"
+          className="lg:col-span-5 flex flex-col space-y-6"
+        >
+          {/* 1. Product Title (bold condensed grotesque, uppercase) */}
+          <motion.div variants={itemVariants} className="space-y-1">
+            <span className="text-[10px] font-gallery-body uppercase tracking-[0.25em] text-[#777780]">
+              {product.businessName || "VENDLEX STUDIO EDITIONS"}
+            </span>
+            <h1 className="font-gallery-heading text-3xl sm:text-4xl lg:text-5xl text-[#111111] uppercase tracking-tight font-extrabold leading-[0.95]">
+              {product.title}
+            </h1>
+          </motion.div>
+
+          {/* 2. Price in Bold */}
+          <motion.div variants={itemVariants} className="flex items-baseline gap-3">
+            <span className="font-gallery-heading text-2xl sm:text-3xl font-extrabold text-[#111111]">
+              {formatKSh(product.price)}
+            </span>
+            {product.originalPrice && (
+              <span className="font-gallery-body text-xs text-[#888890] line-through">
+                {formatKSh(product.originalPrice)}
+              </span>
+            )}
+          </motion.div>
+
+          {/* 3. Badge such as "Limited Edition of 25" */}
+          <motion.div variants={itemVariants}>
+            <span className="inline-block px-3 py-1 bg-[#111111] text-white font-gallery-heading text-[10px] tracking-widest uppercase font-bold">
+              LIMITED EDITION OF 25 &bull; ARCHIVAL CERTIFIED
+            </span>
+          </motion.div>
+
+          {/* 4. Option Groups as outlined pill buttons (paper type, size, frame) */}
+          <motion.div variants={itemVariants} className="space-y-5 pt-2 border-t border-[#DFDFE5]">
+            {/* 4a. Paper Type */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-[11px] font-gallery-body uppercase tracking-wider text-[#55555F]">
+                <span>PAPER TYPE:</span>
+                <span className="font-bold text-[#111111]">{selectedPaper}</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {PAPER_OPTIONS.map((paper) => {
+                  const isSelected = selectedPaper === paper.label;
+                  return (
+                    <button
+                      key={paper.id}
+                      onClick={() => setSelectedPaper(paper.label)}
+                      className={`px-3.5 py-2 text-[11px] font-gallery-body transition-all border rounded-full ${
+                        isSelected
+                          ? "border-[#111111] ring-1 ring-[#111111] text-[#111111] font-semibold bg-white"
+                          : "border-[#D6D6DD] text-[#55555F] hover:border-[#111111] bg-transparent"
+                      }`}
+                    >
+                      {paper.label.split("(")[0].trim()}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 4b. Size */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-[11px] font-gallery-body uppercase tracking-wider text-[#55555F]">
+                <span>SIZE:</span>
+                <span className="font-bold text-[#111111]">{selectedSize}</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {SIZE_OPTIONS.map((size) => {
+                  const isSelected = selectedSize === size.label;
+                  return (
+                    <button
+                      key={size.id}
+                      onClick={() => setSelectedSize(size.label)}
+                      className={`px-4 py-2 text-[11px] font-gallery-body transition-all border rounded-full ${
+                        isSelected
+                          ? "border-[#111111] ring-1 ring-[#111111] text-[#111111] font-semibold bg-white"
+                          : "border-[#D6D6DD] text-[#55555F] hover:border-[#111111] bg-transparent"
+                      }`}
+                    >
+                      <span className="font-bold mr-1">{size.label}</span>
+                      <span className="text-[10px] text-[#777780]">({size.detail})</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 4c. Frame */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-[11px] font-gallery-body uppercase tracking-wider text-[#55555F]">
+                <span>FRAME:</span>
+                <span className="font-bold text-[#111111]">{selectedFrame}</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {FRAME_OPTIONS.map((frame) => {
+                  const isSelected = selectedFrame === frame.label;
+                  return (
+                    <button
+                      key={frame.id}
+                      onClick={() => setSelectedFrame(frame.label)}
+                      className={`px-3.5 py-2 text-[11px] font-gallery-body transition-all border rounded-full ${
+                        isSelected
+                          ? "border-[#111111] ring-1 ring-[#111111] text-[#111111] font-semibold bg-white"
+                          : "border-[#D6D6DD] text-[#55555F] hover:border-[#111111] bg-transparent"
+                      }`}
+                    >
+                      {frame.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </motion.div>
+
+          {/* 5. Quantity Stepper */}
+          <motion.div variants={itemVariants} className="pt-2">
+            <span className="block text-[11px] font-gallery-body uppercase tracking-wider text-[#55555F] mb-2">
+              QUANTITY:
+            </span>
+            <div className="inline-flex items-center border border-[#111111] bg-white">
+              <button
+                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                className="w-10 h-10 flex items-center justify-center hover:bg-[#F2F2F4] transition-colors"
+                aria-label="Decrease quantity"
+              >
+                <Minus className="w-3.5 h-3.5 text-[#111111]" />
+              </button>
+              <span className="w-12 text-center font-gallery-heading text-sm font-bold text-[#111111]">
+                {quantity}
+              </span>
+              <button
+                onClick={() => setQuantity((q) => Math.min(25, q + 1))}
+                className="w-10 h-10 flex items-center justify-center hover:bg-[#F2F2F4] transition-colors"
+                aria-label="Increase quantity"
+              >
+                <Plus className="w-3.5 h-3.5 text-[#111111]" />
+              </button>
+            </div>
+          </motion.div>
+
+          {/* 6. Full-Width Black "ADD TO BAG" Button */}
+          <motion.div variants={itemVariants} className="pt-2">
+            <button
+              onClick={handleAddToCart}
+              className="w-full bg-[#111111] hover:bg-black text-white py-4 sm:py-4.5 rounded-none font-gallery-heading text-sm tracking-widest uppercase font-extrabold transition-all transform active:scale-[0.99] shadow-md flex items-center justify-center gap-2"
+            >
+              <span>ADD TO BAG</span>
+              <span>&bull;</span>
+              <span>{formatKSh(product.price * quantity)}</span>
+            </button>
+
+            {addedToast && (
+              <div className="mt-2 text-center text-xs font-gallery-body text-emerald-700 font-semibold animate-in fade-in">
+                ✓ Added to your archival bag.
+              </div>
+            )}
+          </motion.div>
+
+          {/* 7. Collapsible Accordions for Size Guide, Delivery Info, and Returns Policy */}
+          <motion.div variants={itemVariants} className="pt-4 border-t border-[#DFDFE5] divide-y divide-[#DFDFE5]">
+            {/* 7a. Size Guide Accordion */}
+            <div className="py-3">
+              <button
+                onClick={() => toggleAccordion("size-guide")}
+                className="w-full flex items-center justify-between text-left font-gallery-heading text-xs tracking-wider uppercase font-bold text-[#111111]"
+              >
+                <span>SIZE GUIDE & SPECIFICATIONS</span>
+                <ChevronDown
+                  className={`w-4 h-4 text-[#55555F] transition-transform duration-200 ${
+                    openAccordion === "size-guide" ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+              {openAccordion === "size-guide" && (
+                <div className="pt-3 pb-1 text-xs font-gallery-body text-[#55555F] leading-relaxed space-y-2">
+                  <p>
+                    All prints include a generous 35mm archival white border surrounding the image to facilitate bespoke matting and museum framing.
+                  </p>
+                  <ul className="list-disc list-inside space-y-1 text-[11px]">
+                    <li><strong>A3:</strong> 297 × 420 mm (11.7 × 16.5 in) &bull; Ideal for intimate studio walls</li>
+                    <li><strong>A2:</strong> 420 × 594 mm (16.5 × 23.4 in) &bull; Balanced statement format</li>
+                    <li><strong>A1:</strong> 594 × 841 mm (23.4 × 33.1 in) &bull; Gallery centerpiece</li>
+                  </ul>
                 </div>
-              </div>
+              )}
+            </div>
 
-              {/* Title */}
-              <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-foreground tracking-tight leading-tight">
-                {product.title}
-              </h1>
-
-              {/* SKU & Ratings */}
-              <div className="flex flex-wrap items-center gap-4 text-xs pt-1">
-                <span className="text-muted-foreground font-mono">SKU: {product.sku}</span>
-                <div className="flex items-center gap-1.5 text-amber-500 font-bold">
-                  <Star className="w-4 h-4 fill-current" />
-                  <span>{product.rating}</span>
-                  <span className="text-muted-foreground font-normal">
-                    ({product.reviewCount} customer reviews)
-                  </span>
-                </div>
-                <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>{product.inStock ? `In Stock (${product.stockCount} left)` : "Out of Stock"}</span>
-                </span>
-              </div>
-
-              {/* Price Display */}
-              <div className="p-4 rounded-2xl bg-brand-emerald-soft/40 dark:bg-brand-dark-bg/60 border border-brand-emerald/20 flex flex-wrap items-baseline gap-4">
-                <span className="text-3xl sm:text-4xl font-black text-brand-emerald">
-                  {formatKSh(product.price)}
-                </span>
-                {product.originalPrice && (
-                  <span className="text-base text-muted-foreground line-through">
-                    {formatKSh(product.originalPrice)}
-                  </span>
-                )}
-                {product.discountPercentage && (
-                  <span className="text-xs font-bold text-brand-red bg-red-100 dark:bg-red-950/60 px-2 py-0.5 rounded-full">
-                    Save {formatKSh(product.originalPrice! - product.price)}
-                  </span>
-                )}
-              </div>
-
-              {/* Delivery Note */}
-              <div className="p-3 bg-muted/40 dark:bg-brand-dark-bg/40 rounded-xl flex items-center gap-2.5 text-xs text-muted-foreground">
-                <Truck className="w-4 h-4 text-brand-emerald shrink-0" />
-                <span>{product.deliveryInfo}</span>
-              </div>
-
-              {/* Seller Card */}
-              <div className="p-4 rounded-2xl border border-border dark:border-brand-dark-border bg-muted/20 dark:bg-brand-dark-bg/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-xl bg-brand-emerald-soft dark:bg-brand-dark-border flex items-center justify-center text-brand-emerald shrink-0">
-                    <Store className="w-6 h-6" />
+            {/* 7b. Delivery Info Accordion */}
+            <div className="py-3">
+              <button
+                onClick={() => toggleAccordion("delivery")}
+                className="w-full flex items-center justify-between text-left font-gallery-heading text-xs tracking-wider uppercase font-bold text-[#111111]"
+              >
+                <span>DELIVERY & PACKAGING</span>
+                <ChevronDown
+                  className={`w-4 h-4 text-[#55555F] transition-transform duration-200 ${
+                    openAccordion === "delivery" ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+              {openAccordion === "delivery" && (
+                <div className="pt-3 pb-1 text-xs font-gallery-body text-[#55555F] leading-relaxed space-y-2">
+                  <p>
+                    Orders are processed with direct <strong>Safaricom Lipa na M-Pesa escrow protection</strong>. Framed works ship in custom reinforced wooden crates with corner guards; unframed prints ship flat in rigid museum portfolios or heavy-gauge tubes.
+                  </p>
+                  <div className="text-[11px] text-[#777780]">
+                    &bull; Nairobi Metropolitan: 24–48 hours &bull; All 47 Counties Nationwide: 2–4 business days via verified courier dispatch.
                   </div>
-                  <div>
-                    <div className="flex items-center gap-1.5">
-                      <Link
-                        href={`/businesses/${product.businessSlug}`}
-                        className="font-bold text-sm text-foreground hover:text-brand-emerald transition-colors"
-                      >
-                        {product.businessName}
-                      </Link>
-                      {product.businessVerified && <VerifiedBadge />}
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Verified Kenyan Store • {product.county}
-                    </p>
-                  </div>
                 </div>
+              )}
+            </div>
 
-                {/* Direct Contact Links */}
-                <div className="flex items-center gap-2">
-                  <a
-                    href={`https://wa.me/${seller.whatsapp.replace(/\D/g, "")}?text=Hello,%20I%20am%20interested%20in%20${encodeURIComponent(product.title)}%20on%20VendLex`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="p-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
-                    title="Chat with Seller on WhatsApp"
-                  >
-                    <MessageCircle className="w-4 h-4" />
-                    <span>WhatsApp</span>
-                  </a>
-                  <a
-                    href={`tel:${seller.phone}`}
-                    className="p-2 rounded-xl bg-brand-emerald hover:bg-brand-emerald-dark text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
-                    title="Call Seller"
-                  >
-                    <Phone className="w-4 h-4" />
-                    <span>Call</span>
-                  </a>
-                  <Link
-                    href={`/businesses/${product.businessSlug}`}
-                    className="p-2 rounded-xl bg-muted hover:bg-muted/80 text-foreground text-xs font-bold flex items-center gap-1 transition-colors"
-                  >
-                    <span>Store</span>
-                  </Link>
+            {/* 7c. Returns Policy Accordion */}
+            <div className="py-3">
+              <button
+                onClick={() => toggleAccordion("returns")}
+                className="w-full flex items-center justify-between text-left font-gallery-heading text-xs tracking-wider uppercase font-bold text-[#111111]"
+              >
+                <span>RETURNS & ARCHIVAL GUARANTEE</span>
+                <ChevronDown
+                  className={`w-4 h-4 text-[#55555F] transition-transform duration-200 ${
+                    openAccordion === "returns" ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+              {openAccordion === "returns" && (
+                <div className="pt-3 pb-1 text-xs font-gallery-body text-[#55555F] leading-relaxed space-y-2">
+                  <p>
+                    Each work is issued with a cryptographically verifiable <strong>Certificate of Authenticity</strong>. We provide a 14-day satisfaction return window. If your work arrives with transit damage, we provide an immediate replacement reprint or full refund.
+                  </p>
                 </div>
-              </div>
+              )}
             </div>
-
-            {/* Is this product available in your county? Per Guideline #7 */}
-            <div className="p-4 rounded-2xl bg-brand-off-white dark:bg-brand-dark-bg/60 border border-border dark:border-brand-dark-border space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-brand-emerald" />
-                  <span>Is this product available in your county?</span>
-                </span>
-                <span className="text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full">
-                  ✓ Available Countrywide
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <select
-                  value={deliveryCounty}
-                  onChange={(e) => setDeliveryCounty(e.target.value)}
-                  className="flex-1 bg-white dark:bg-brand-dark-card border border-border dark:border-brand-dark-border rounded-xl px-3 py-2 text-xs font-semibold text-foreground focus:outline-none focus:border-brand-emerald"
-                >
-                  {KENYAN_COUNTIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c} County
-                    </option>
-                  ))}
-                </select>
-                <div className="text-xs text-muted-foreground font-medium shrink-0 px-2">
-                  {deliveryCounty.toLowerCase() === product.county.toLowerCase()
-                    ? "🚀 Same-Day Dispatch"
-                    : "📦 24h-48h Courier Delivery"}
-                </div>
-              </div>
-            </div>
-
-            {/* Purchase CTA Buttons per Guideline #7 */}
-            <div className="space-y-4 pt-2 border-t border-border dark:border-brand-dark-border">
-              {/* Quantity selector */}
-              <div className="flex items-center gap-4">
-                <span className="text-xs font-bold text-foreground">Quantity:</span>
-                <div className="flex items-center border border-border dark:border-brand-dark-border rounded-xl bg-muted/40 overflow-hidden">
-                  <button
-                    onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                    className="px-3 py-2 hover:bg-muted text-muted-foreground hover:text-foreground"
-                  >
-                    <Minus className="w-3.5 h-3.5" />
-                  </button>
-                  <span className="px-4 text-xs font-bold text-foreground">{quantity}</span>
-                  <button
-                    onClick={() => setQuantity(quantity + 1)}
-                    className="px-3 py-2 hover:bg-muted text-muted-foreground hover:text-foreground"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Action buttons per Guideline #7: BUY NOW, ADD TO CART, CHAT SELLER */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <button
-                  onClick={handleBuyNow}
-                  className="w-full bg-brand-emerald hover:bg-brand-emerald-dark text-white font-black py-3.5 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md hover:shadow-glow-green transition-all"
-                >
-                  <Zap className="w-4 h-4" />
-                  <span>BUY NOW</span>
-                </button>
-
-                <button
-                  onClick={handleAddToCart}
-                  className="w-full bg-brand-emerald-soft dark:bg-brand-dark-border hover:bg-brand-emerald/20 text-brand-emerald dark:text-brand-emerald-light font-bold py-3.5 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 border border-brand-emerald/30 transition-all"
-                >
-                  <ShoppingBag className="w-4 h-4" />
-                  <span>{addedToast ? "ADDED ✓" : "ADD TO CART"}</span>
-                </button>
-
-                <a
-                  href={`https://wa.me/${seller.whatsapp.replace(/\D/g, "")}?text=Hello,%20I%20am%20interested%20in%20${encodeURIComponent(product.title)}%20on%20VendLex`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm transition-all"
-                >
-                  <MessageCircle className="w-4 h-4" />
-                  <span>CHAT SELLER</span>
-                </a>
-              </div>
-
-              <div className="flex items-center justify-between text-xs text-muted-foreground pt-1">
-                <button
-                  onClick={() => toggleWishlist(product)}
-                  className="flex items-center gap-1.5 hover:text-brand-red transition-colors"
-                >
-                  <Heart className={`w-4 h-4 ${inWishlist ? "fill-brand-red text-brand-red" : ""}`} />
-                  <span>{inWishlist ? "Saved in Wishlist" : "Add to Wishlist"}</span>
-                </button>
-
-                <button
-                  onClick={() => setReportModalOpen(true)}
-                  className="flex items-center gap-1 hover:text-brand-red transition-colors"
-                >
-                  <Flag className="w-3.5 h-3.5" />
-                  <span>Report Listing</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Product Description & Specifications Tabs */}
-        <div className="mt-10 bg-white dark:bg-brand-dark-card border border-border dark:border-brand-dark-border rounded-3xl p-6 sm:p-8 shadow-sm space-y-8">
-          <div>
-            <h3 className="text-lg font-bold text-foreground mb-3">
-              Product Description & Overview
-            </h3>
-            <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
-              {product.description}
-            </p>
-          </div>
-
-          {/* Specifications Table */}
-          {product.specifications && Object.keys(product.specifications).length > 0 && (
-            <div>
-              <h3 className="text-lg font-bold text-foreground mb-4">
-                Specifications & Features
-              </h3>
-              <div className="border border-border dark:border-brand-dark-border rounded-2xl overflow-hidden divide-y divide-border/60">
-                {Object.entries(product.specifications).map(([key, val], idx) => (
-                  <div
-                    key={idx}
-                    className="grid grid-cols-1 sm:grid-cols-3 p-3 text-xs bg-muted/10 dark:bg-brand-dark-bg/20"
-                  >
-                    <span className="font-bold text-foreground">{key}</span>
-                    <span className="sm:col-span-2 text-muted-foreground">{val}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Related Products Grid */}
-        {related.length > 0 && (
-          <div className="mt-12 space-y-6">
-            <h3 className="text-xl font-extrabold text-foreground">
-              Related Products in {product.category}
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
-              {related.map((item) => (
-                <ProductCard key={item.id} product={item} />
-              ))}
-            </div>
-          </div>
-        )}
+          </motion.div>
+        </motion.div>
       </div>
 
-      {/* Report Modal */}
-      <Modal
-        isOpen={reportModalOpen}
-        onClose={() => setReportModalOpen(false)}
-        title="Report this Listing to VendLex Moderation"
-      >
-        {reportSuccess ? (
-          <div className="text-center py-6 space-y-3">
-            <CheckCircle2 className="w-12 h-12 text-brand-emerald mx-auto" />
-            <h4 className="text-base font-bold text-foreground">Report Received</h4>
-            <p className="text-xs text-muted-foreground">
-              Thank you for keeping VendLex safe. Our Kenyan moderation team will review this item within 24 hours.
-            </p>
+      {/* ============================================================ */}
+      {/* "GET THE COLLECTION" Carousel Section                        */}
+      {/* ============================================================ */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 mt-20 sm:mt-28 pt-12 border-t border-[#DFDFE5]">
+        <div className="flex items-end justify-between mb-8">
+          <div>
+            <span className="text-[10px] font-gallery-body uppercase tracking-[0.2em] text-[#777780]">
+              CURATED COMPANION WORKS
+            </span>
+            <h2 className="font-gallery-heading text-2xl sm:text-3xl text-[#111111] uppercase tracking-tight font-extrabold mt-1">
+              GET THE COLLECTION
+            </h2>
           </div>
-        ) : (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              setReportSuccess(true);
-            }}
-            className="space-y-4"
+          <Link
+            href="/marketplace"
+            className="text-[11px] font-gallery-heading uppercase tracking-widest text-[#111111] font-bold underline hover:opacity-60 transition-opacity"
           >
-            <div>
-              <label className="block text-xs font-bold text-foreground mb-1">Reason for Report</label>
-              <select className="w-full bg-muted border rounded-xl p-2.5 text-xs text-foreground">
-                <option>Counterfeit or Fake Product</option>
-                <option>Misleading Price or Description</option>
-                <option>Unresponsive or Suspicious Seller</option>
-                <option>Inappropriate Content</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-foreground mb-1">Additional Details</label>
-              <textarea
-                rows={3}
-                placeholder="Explain the issue..."
-                className="w-full bg-muted border rounded-xl p-2.5 text-xs text-foreground resize-none"
-              />
-            </div>
-            <button
-              type="submit"
-              className="w-full bg-brand-red text-white font-bold py-2.5 rounded-xl text-xs"
+            VIEW FULL ARCHIVE &rarr;
+          </Link>
+        </div>
+
+        {/* Horizontal Carousel */}
+        <div className="flex gap-6 overflow-x-auto pb-4 no-scrollbar">
+          {related.map((item) => (
+            <Link
+              key={item.id}
+              href={`/products/${item.slug}`}
+              className="group shrink-0 w-60 sm:w-64 bg-[#FAF9F6] border border-[#E6E6EA] p-3 transition-all duration-300 hover:shadow-lg hover:-translate-y-1"
             >
-              Submit Report to Admin
-            </button>
-          </form>
-        )}
-      </Modal>
+              <div className="relative w-full aspect-[4/5] bg-[#ECECF0] overflow-hidden border border-[#DFDFE4]">
+                <Image
+                  src={item.images[0] || "/placeholder.png"}
+                  alt={item.title}
+                  fill
+                  sizes="260px"
+                  className="object-cover transition-transform duration-500 group-hover:scale-105"
+                />
+              </div>
+
+              <div className="mt-3 pt-2 border-t border-[#EAEAEF] space-y-0.5">
+                <h4 className="font-gallery-heading text-xs text-[#111111] uppercase tracking-tight font-bold truncate">
+                  {item.title}
+                </h4>
+                <div className="flex items-center justify-between text-[11px] font-gallery-body text-[#55555F]">
+                  <span className="font-bold text-[#111111]">{formatKSh(item.price)}</span>
+                  <span className="text-[10px] text-[#777780] uppercase tracking-wider">Ed. 25</span>
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      {/* Interactive "View in Room" Scale Simulator Modal */}
+      <RoomViewModal
+        isOpen={isRoomViewOpen}
+        onClose={() => setIsRoomViewOpen(false)}
+        product={product}
+        selectedSize={selectedSize}
+        selectedFrame={selectedFrame}
+      />
     </div>
   );
 }

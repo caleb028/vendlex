@@ -9,6 +9,7 @@ import { MetaAdapter } from "../lib/marketing/adapters/meta";
 import { checkDatabaseHealth } from "./db";
 import { sanitizeInput, checkRateLimit } from "../lib/security";
 import { MOCK_PRODUCTS } from "../lib/data/kenya-data";
+import { initiateSTKPush } from "../lib/mpesa/daraja";
 
 export const apiRouter = Router();
 
@@ -293,23 +294,37 @@ apiRouter.post("/daraja/stkpush", async (req: Request, res: Response) => {
   try {
     const { phone, amount, orderNumber, reference } = req.body;
     if (!phone || !amount) {
-      return res.status(400).json({ success: false, error: "Phone number and amount are required." });
+      return res
+        .status(400)
+        .json({ success: false, error: "Phone number and amount are required." });
     }
 
     const normalizedPhone = normalizeKenyanPhone(phone) || phone;
-    const checkoutRequestId = `ws_CO_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
 
-    // STK Push Dispatch
+    // Perform real STK push using the Daraja integration
+    const stkResponse = await initiateSTKPush({
+      phoneNumber: normalizedPhone,
+      amount,
+      accountReference: reference ?? orderNumber ?? undefined,
+    });
+
+    // Forward Daraja response to the client (keeping the original field names expected by UI)
     return res.json({
       success: true,
-      CheckoutRequestID: checkoutRequestId,
-      MerchantRequestID: `MR_${Date.now()}`,
-      ResponseCode: "0",
-      ResponseDescription: "Success. Request accepted for processing",
-      CustomerMessage: `Please check your phone ${normalizedPhone} and enter your M-Pesa PIN to complete payment of KSh ${amount}.`,
+      CheckoutRequestID: stkResponse.CheckoutRequestID,
+      MerchantRequestID: stkResponse.MerchantRequestID,
+      ResponseCode: stkResponse.ResponseCode,
+      ResponseDescription: stkResponse.ResponseDescription,
+      CustomerMessage: stkResponse.CustomerMessage,
     });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: "Daraja STK Push failed." });
+    // Detect network-related issues (fetch throws a TypeError when the request fails)
+    const isNetworkError = err instanceof TypeError && err.message.includes("Network");
+    const message = isNetworkError
+      ? "Please check your network connection and try again."
+      : err?.message ?? "Daraja STK Push failed.";
+    console.error("[Daraja STK Push Error]", err);
+    return res.status(500).json({ success: false, error: message });
   }
 });
 

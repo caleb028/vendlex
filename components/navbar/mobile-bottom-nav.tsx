@@ -17,8 +17,8 @@ import { useAuth } from "@/lib/store/auth-store";
 export function MobileBottomNav() {
   const pathname = usePathname();
 
-  // Hide on admin routes
-  if (pathname?.startsWith("/admin")) {
+  // Hide on admin routes and Homepage 3D Gallery
+  if (pathname?.startsWith("/admin") || pathname === "/") {
     return null;
   }
 

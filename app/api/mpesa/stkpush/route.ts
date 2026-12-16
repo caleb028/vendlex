@@ -149,8 +149,9 @@ export async function POST(req: NextRequest) {
     });
   } catch (error: any) {
     console.error("STK Push API Route error:", error);
+    const message = error?.message || "Failed to initiate M-Pesa STK Push. Please check your network and try again.";
     return NextResponse.json(
-      { error: "Failed to initiate M-Pesa STK Push. Please check your network and try again." },
+      { error: message },
       { status: 500 }
     );
   }
